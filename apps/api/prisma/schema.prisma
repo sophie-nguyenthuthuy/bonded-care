@@ -1,0 +1,808 @@
+// Bonded Care — multi-tenant data model for the Vietnamese institutional-trust
+// domestic-helper / nanny platform.
+//
+// Conventions:
+//   - All money stored as Int (VND, no fractional units).
+//   - Every tenant-owned row carries orgId for row-level scoping.
+//   - Soft deletes via deletedAt where audit trail matters.
+//   - Composite uniques chosen so booking conflicts and double-enrolment are
+//     impossible at DB level (e.g. one BHXH row per helper/year/month).
+//   - All times stored UTC; rendered Asia/Ho_Chi_Minh in the UI.
+//   - National-ID numbers stored as masked + hashed columns only — never raw.
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [pgcrypto, citext]
+}
+
+// ─── Tenancy ──────────────────────────────────────────────────────────
+
+model Organization {
+  id        String    @id @default(cuid())
+  name      String
+  slug      String    @unique
+  plan      Plan      @default(STARTER)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  users           User[]
+  apiKeys         ApiKey[]
+  addresses       Address[]
+  bookings        Booking[]
+  contracts       Contract[]
+  cameras         Camera[]
+  incidents       IncidentReport[]
+  policies        InsurancePolicy[]
+  trainingCourses TrainingCourse[]
+  payments        Payment[]
+  payouts         Payout[]
+  auditLogs       AuditLog[]
+
+  @@map("organizations")
+}
+
+enum Plan {
+  STARTER
+  PRO
+  ENTERPRISE
+}
+
+model User {
+  id           String    @id @default(cuid())
+  orgId        String
+  email        String    @db.Citext
+  passwordHash String
+  fullName     String
+  phone        String?
+  role         Role      @default(CUSTOMER)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
+
+  org             Organization     @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  refreshTokens   RefreshToken[]
+  customerProfile CustomerProfile?
+  helperProfile   HelperProfile?
+  auditLogs       AuditLog[]
+  reviewsGiven    Review[]         @relation("reviewer")
+  reviewsReceived Review[]         @relation("reviewee")
+  incidentReports IncidentReport[] @relation("incidentReporter")
+
+  @@unique([orgId, email])
+  @@index([email])
+  @@map("users")
+}
+
+enum Role {
+  ADMIN
+  OPS
+  CUSTOMER
+  HELPER
+}
+
+model RefreshToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+  userAgent String?
+  ip        String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model ApiKey {
+  id         String    @id @default(cuid())
+  orgId      String
+  name       String
+  keyHash    String    @unique
+  prefix     String
+  scopes     String[]
+  lastUsedAt DateTime?
+  expiresAt  DateTime?
+  createdAt  DateTime  @default(now())
+  revokedAt  DateTime?
+
+  org Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@index([orgId])
+  @@map("api_keys")
+}
+
+// ─── Customer side ────────────────────────────────────────────────────
+
+model CustomerProfile {
+  id                 String   @id @default(cuid())
+  userId             String   @unique
+  householdSize      Int      @default(1)
+  hasChildren        Boolean  @default(false)
+  hasElderly         Boolean  @default(false)
+  preferredLanguages String[] @default([])
+  notes              String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  addresses Address[]
+  bookings  Booking[]
+  cameras   Camera[]
+  policies  InsurancePolicy[]
+  payments  Payment[]
+
+  @@map("customer_profiles")
+}
+
+model Address {
+  id                String  @id @default(cuid())
+  orgId             String
+  customerProfileId String
+  line1             String
+  ward              String?
+  district          String?
+  city              String
+  province          String?
+  lat               Float?
+  lng               Float?
+  isDefault         Boolean @default(false)
+
+  org      Organization    @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  customer CustomerProfile @relation(fields: [customerProfileId], references: [id], onDelete: Cascade)
+  bookings Booking[]
+
+  @@index([customerProfileId])
+  @@map("addresses")
+}
+
+// ─── Helper side ──────────────────────────────────────────────────────
+
+model HelperProfile {
+  id                String        @id @default(cuid())
+  userId            String        @unique
+  dateOfBirth       DateTime?
+  gender            Gender?
+  hometownProvince  String?
+  // CCCD/CMND/Passport stored masked. Original number is sha256-hashed in KycRecord.
+  nationalIdMasked  String?
+  photoUrl          String?
+  bio               String?
+  yearsExperience   Int           @default(0)
+  hourlyRateVnd     Int           @default(0)
+  skills            String[]      @default([]) // INFANT_CARE / ELDER_CARE / COOKING_VN / COOKING_KOREAN / CLEANING / LAUNDRY ...
+  languages         String[]      @default([])
+  availability      Json?
+  status            HelperStatus  @default(DRAFT)
+  trustScore        Int           @default(0)
+  ratingAvg         Float         @default(0)
+  ratingCount       Int           @default(0)
+  tenureMonths      Int           @default(0)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  user            User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kyc             KycRecord?
+  backgroundCheck BackgroundCheck?
+  certifications  Certification[]
+  enrollments     TrainingEnrollment[]
+  bhxh            BhxhRegistration?
+  bookings        Booking[]
+  policies        InsurancePolicy[]
+  payouts         Payout[]
+
+  @@index([status])
+  @@index([trustScore])
+  @@map("helper_profiles")
+}
+
+enum Gender {
+  FEMALE
+  MALE
+  OTHER
+}
+
+enum HelperStatus {
+  DRAFT
+  PENDING_REVIEW
+  ACTIVE
+  SUSPENDED
+  OFFBOARDED
+}
+
+model KycRecord {
+  id              String     @id @default(cuid())
+  helperProfileId String     @unique
+  provider        String     // VNPT_EKYC / FPT_EKYC / MANUAL / MOCK
+  idType          IdType
+  idNumberHash    String     // sha256 of raw ID number
+  idFrontUrl      String?
+  idBackUrl       String?
+  selfieUrl       String?
+  livenessScore   Float?
+  ocrPayload      Json?
+  status          KycStatus  @default(PENDING)
+  verifiedAt      DateTime?
+  expiresAt       DateTime?
+  rejectReason    String?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  helper HelperProfile @relation(fields: [helperProfileId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@map("kyc_records")
+}
+
+enum IdType {
+  CCCD
+  CMND
+  PASSPORT
+}
+
+enum KycStatus {
+  PENDING
+  PASSED
+  FAILED
+  EXPIRED
+}
+
+model BackgroundCheck {
+  id              String                @id @default(cuid())
+  helperProfileId String                @unique
+  provider        String
+  lyLichTuPhapType BackgroundCheckType
+  requestedAt     DateTime              @default(now())
+  completedAt     DateTime?
+  status          BackgroundCheckStatus @default(PENDING)
+  documentUrl     String?
+  redFlags        Json?
+  validUntil      DateTime?
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+
+  helper HelperProfile @relation(fields: [helperProfileId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@map("background_checks")
+}
+
+enum BackgroundCheckType {
+  NO_1 // Phiếu Lý lịch Tư pháp Số 1 — issued to individuals.
+  NO_2 // Phiếu Lý lịch Tư pháp Số 2 — issued for employment screening with full record.
+}
+
+enum BackgroundCheckStatus {
+  PENDING
+  CLEAR
+  FLAGGED
+  FAILED
+}
+
+model Certification {
+  id              String              @id @default(cuid())
+  helperProfileId String
+  type            CertificationType
+  issuer          String
+  certificateNo   String
+  issuedAt        DateTime
+  expiresAt       DateTime?
+  documentUrl     String?
+  status          CertificationStatus @default(ACTIVE)
+  verifiedBy      String?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  helper HelperProfile @relation(fields: [helperProfileId], references: [id], onDelete: Cascade)
+
+  @@unique([helperProfileId, type, certificateNo])
+  @@index([helperProfileId])
+  @@map("certifications")
+}
+
+enum CertificationType {
+  INFANT_CARE
+  CHILDCARE
+  ELDERCARE
+  FIRST_AID
+  CPR
+  FOOD_SAFETY
+}
+
+enum CertificationStatus {
+  ACTIVE
+  EXPIRED
+  REVOKED
+}
+
+model TrainingCourse {
+  id                String            @id @default(cuid())
+  orgId             String
+  title             String
+  slug              String            @unique
+  durationHours     Int
+  priceVnd          Int
+  syllabus          String
+  certificationType CertificationType
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  deletedAt         DateTime?
+
+  org         Organization         @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  enrollments TrainingEnrollment[]
+
+  @@index([orgId])
+  @@map("training_courses")
+}
+
+model TrainingEnrollment {
+  id                  String    @id @default(cuid())
+  courseId            String
+  helperProfileId     String
+  startedAt           DateTime  @default(now())
+  completedAt         DateTime?
+  score               Int?
+  passed              Boolean   @default(false)
+  certificateIssuedId String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  course TrainingCourse @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  helper HelperProfile  @relation(fields: [helperProfileId], references: [id], onDelete: Cascade)
+
+  @@unique([courseId, helperProfileId])
+  @@index([helperProfileId])
+  @@map("training_enrollments")
+}
+
+// ─── Bookings & Contracts ─────────────────────────────────────────────
+
+model Booking {
+  id                 String        @id @default(cuid())
+  orgId              String
+  customerProfileId  String
+  helperProfileId    String?
+  serviceType        ServiceType
+  startAt            DateTime
+  endAt              DateTime?
+  recurringPattern   Json?
+  addressId          String
+  status             BookingStatus @default(DRAFT)
+  totalPriceVnd      Int           @default(0)
+  currency           String        @default("VND")
+  notesFromCustomer  String?
+  cancellationReason String?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  cancelledAt        DateTime?
+  completedAt        DateTime?
+
+  org      Organization    @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  customer CustomerProfile @relation(fields: [customerProfileId], references: [id], onDelete: Cascade)
+  helper   HelperProfile?  @relation(fields: [helperProfileId], references: [id], onDelete: SetNull)
+  address  Address         @relation(fields: [addressId], references: [id], onDelete: Restrict)
+  contract Contract?
+  payments Payment[]
+  policies InsurancePolicy[]
+  incidents IncidentReport[]
+  review   Review?
+  cameras  Camera[] @relation("bookingCameraConsent")
+
+  // A helper can have at most one ACTIVE booking starting at a given moment.
+  @@unique([helperProfileId, startAt])
+  @@index([orgId, status])
+  @@index([orgId, createdAt])
+  @@index([helperProfileId, startAt])
+  @@index([customerProfileId])
+  @@map("bookings")
+}
+
+enum ServiceType {
+  NANNY_FULLTIME
+  NANNY_HOURLY
+  HELPER_LIVE_IN
+  HELPER_LIVE_OUT
+  HELPER_HOURLY
+  ELDERLY_CARE
+  POSTPARTUM
+}
+
+enum BookingStatus {
+  DRAFT
+  REQUESTED
+  MATCHING
+  CONFIRMED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  DISPUTED
+}
+
+model Contract {
+  id                 String         @id @default(cuid())
+  bookingId          String         @unique
+  orgId              String
+  version            Int            @default(1)
+  pdfUrl             String?
+  hashSha256         String?
+  customerSignedAt   DateTime?
+  helperSignedAt     DateTime?
+  platformSignedAt   DateTime?
+  effectiveFrom      DateTime
+  effectiveTo        DateTime?
+  terminationClause  Json?
+  status             ContractStatus @default(DRAFT)
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  booking Booking      @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  org     Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@index([orgId, status])
+  @@map("contracts")
+}
+
+enum ContractStatus {
+  DRAFT
+  SIGNED
+  ACTIVE
+  TERMINATED
+  EXPIRED
+}
+
+// ─── Cameras (in-home monitoring) ─────────────────────────────────────
+
+model Camera {
+  id                       String          @id @default(cuid())
+  orgId                    String
+  customerProfileId        String
+  label                    String
+  brand                    CameraBrand
+  streamProtocol           StreamProtocol
+  streamUrlEncrypted       String          @db.Text // AES-GCM ciphertext (iv:tag:ct, base64)
+  accessConsentBookingId   String?
+  recordRetentionDays      Int             @default(7)
+  status                   CameraStatus    @default(ACTIVE)
+  createdAt                DateTime        @default(now())
+  updatedAt                DateTime        @updatedAt
+  revokedAt                DateTime?
+
+  org       Organization    @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  customer  CustomerProfile @relation(fields: [customerProfileId], references: [id], onDelete: Cascade)
+  consentBooking Booking?   @relation("bookingCameraConsent", fields: [accessConsentBookingId], references: [id], onDelete: SetNull)
+
+  @@index([customerProfileId])
+  @@index([orgId, status])
+  @@map("cameras")
+}
+
+enum CameraBrand {
+  TPLINK
+  EZVIZ
+  HIKVISION
+  IMOU
+  GOOGLE_NEST
+  OTHER
+}
+
+enum StreamProtocol {
+  RTSP
+  HLS
+  PROPRIETARY
+}
+
+enum CameraStatus {
+  ACTIVE
+  DISCONNECTED
+  REVOKED
+}
+
+// ─── Incidents & Insurance ────────────────────────────────────────────
+
+model IncidentReport {
+  id                String             @id @default(cuid())
+  orgId             String
+  bookingId         String
+  reportedByUserId  String
+  severity          IncidentSeverity
+  category          IncidentCategory
+  description       String
+  evidenceUrls      String[]           @default([])
+  status            IncidentStatus     @default(OPEN)
+  resolutionNote    String?
+  openedAt          DateTime           @default(now())
+  resolvedAt        DateTime?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  org           Organization      @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  booking       Booking           @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  reportedBy    User              @relation("incidentReporter", fields: [reportedByUserId], references: [id], onDelete: Restrict)
+  claims        InsuranceClaim[]
+
+  @@index([orgId, status])
+  @@index([orgId, severity])
+  @@map("incident_reports")
+}
+
+enum IncidentSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum IncidentCategory {
+  THEFT
+  CHILD_HARM
+  NEGLECT
+  PROPERTY_DAMAGE
+  HEALTH_EMERGENCY
+  HARASSMENT
+  OTHER
+}
+
+enum IncidentStatus {
+  OPEN
+  INVESTIGATING
+  RESOLVED
+  ESCALATED_POLICE
+}
+
+model InsurancePolicy {
+  id                String         @id @default(cuid())
+  orgId             String
+  helperProfileId   String?
+  customerProfileId String?
+  bookingId         String?
+  type              PolicyType
+  insurer           String
+  policyNumber      String         @unique
+  coverageVnd       Int
+  premiumVnd        Int
+  effectiveFrom     DateTime
+  effectiveTo       DateTime
+  status            PolicyStatus   @default(ACTIVE)
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  org      Organization     @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  helper   HelperProfile?   @relation(fields: [helperProfileId], references: [id], onDelete: SetNull)
+  customer CustomerProfile? @relation(fields: [customerProfileId], references: [id], onDelete: SetNull)
+  booking  Booking?         @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  claims   InsuranceClaim[]
+
+  @@index([orgId, status])
+  @@index([helperProfileId])
+  @@index([bookingId])
+  @@map("insurance_policies")
+}
+
+enum PolicyType {
+  HELPER_ACCIDENT
+  CUSTOMER_LIABILITY
+  THEFT_COVER
+}
+
+enum PolicyStatus {
+  ACTIVE
+  EXPIRED
+  CLAIMED
+  CANCELLED
+}
+
+model InsuranceClaim {
+  id           String      @id @default(cuid())
+  policyId     String
+  incidentId   String?
+  claimNumber  String      @unique
+  amountVnd    Int
+  status       ClaimStatus @default(SUBMITTED)
+  submittedAt  DateTime    @default(now())
+  settledAt    DateTime?
+  payoutVnd    Int?
+  notes        String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  policy   InsurancePolicy @relation(fields: [policyId], references: [id], onDelete: Cascade)
+  incident IncidentReport? @relation(fields: [incidentId], references: [id], onDelete: SetNull)
+
+  @@index([policyId])
+  @@index([status])
+  @@map("insurance_claims")
+}
+
+enum ClaimStatus {
+  SUBMITTED
+  REVIEWING
+  APPROVED
+  REJECTED
+  PAID
+}
+
+// ─── BHXH (Vietnam Social Insurance) ──────────────────────────────────
+//
+// Per Luật BHXH 2024 (in force 2025), household domestic workers are within
+// the scope of compulsory social insurance. The platform may act as the
+// employer for the purposes of contribution (employerEntity = PLATFORM).
+
+model BhxhRegistration {
+  id                String                @id @default(cuid())
+  helperProfileId   String                @unique
+  bhxhNumber        String                @unique // 10-digit Vietnamese social insurance number
+  enrolledAt        DateTime              @default(now())
+  employerEntity    BhxhEmployerEntity    @default(PLATFORM)
+  monthlySalaryVnd  Int                   // BHXH base salary, capped between floor/ceiling — see bhxh.constants.ts
+  status            BhxhRegistrationStatus @default(DRAFT)
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+
+  helper        HelperProfile      @relation(fields: [helperProfileId], references: [id], onDelete: Cascade)
+  contributions BhxhContribution[]
+
+  @@index([status])
+  @@map("bhxh_registrations")
+}
+
+enum BhxhEmployerEntity {
+  PLATFORM
+  CUSTOMER_HOUSEHOLD
+}
+
+enum BhxhRegistrationStatus {
+  DRAFT
+  SUBMITTED
+  ACTIVE
+  SUSPENDED
+  CLOSED
+}
+
+model BhxhContribution {
+  id                   String   @id @default(cuid())
+  registrationId       String
+  periodYear           Int
+  periodMonth          Int      // 1-12
+  salaryVnd            Int
+  employeeContribVnd   Int
+  employerContribVnd   Int
+  paidAt               DateTime?
+  receiptUrl           String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  registration BhxhRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+
+  @@unique([registrationId, periodYear, periodMonth])
+  @@index([registrationId])
+  @@map("bhxh_contributions")
+}
+
+// ─── Money flows ──────────────────────────────────────────────────────
+
+model Payment {
+  id                    String          @id @default(cuid())
+  orgId                 String
+  bookingId             String
+  payerCustomerProfileId String
+  provider              PaymentProvider
+  providerTxnId         String?
+  amountVnd             Int
+  platformFeeVnd        Int             @default(0)
+  status                PaymentStatus   @default(PENDING)
+  paidAt                DateTime?
+  refundedAt            DateTime?
+  rawPayload            Json?
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  org      Organization    @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  booking  Booking         @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  payer    CustomerProfile @relation(fields: [payerCustomerProfileId], references: [id], onDelete: Restrict)
+
+  @@unique([provider, providerTxnId])
+  @@index([orgId, status])
+  @@index([bookingId])
+  @@map("payments")
+}
+
+enum PaymentProvider {
+  VNPAY
+  MOMO
+  ZALOPAY
+  BANK_TRANSFER
+  CASH
+  MOCK
+}
+
+enum PaymentStatus {
+  PENDING
+  AUTHORIZED
+  CAPTURED
+  REFUNDED
+  FAILED
+}
+
+model Payout {
+  id                 String       @id @default(cuid())
+  orgId              String
+  helperProfileId    String
+  bookingId          String?
+  periodFrom         DateTime
+  periodTo           DateTime
+  amountVnd          Int
+  bhxhDeductionVnd   Int          @default(0)
+  taxDeductionVnd    Int          @default(0)
+  netAmountVnd       Int
+  bankAccountMasked  String?
+  status             PayoutStatus @default(PENDING)
+  paidAt             DateTime?
+  providerTxnId      String?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  org    Organization  @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  helper HelperProfile @relation(fields: [helperProfileId], references: [id], onDelete: Cascade)
+
+  @@index([orgId, status])
+  @@index([helperProfileId, periodFrom])
+  @@map("payouts")
+}
+
+enum PayoutStatus {
+  PENDING
+  PROCESSING
+  PAID
+  FAILED
+}
+
+model Review {
+  id              String   @id @default(cuid())
+  bookingId       String   @unique
+  reviewerUserId  String
+  revieweeUserId  String
+  rating          Int      // 1-5
+  comment         String?
+  isHidden        Boolean  @default(false)
+  hiddenReason    String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  booking  Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  reviewer User    @relation("reviewer", fields: [reviewerUserId], references: [id], onDelete: Cascade)
+  reviewee User    @relation("reviewee", fields: [revieweeUserId], references: [id], onDelete: Cascade)
+
+  @@index([revieweeUserId])
+  @@map("reviews")
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  orgId       String
+  actorUserId String?
+  action      String
+  entityType  String
+  entityId    String
+  before      Json?
+  after       Json?
+  ip          String?
+  userAgent   String?
+  createdAt   DateTime @default(now())
+
+  org   Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  actor User?        @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([orgId, createdAt])
+  @@index([entityType, entityId])
+  @@map("audit_logs")
+}

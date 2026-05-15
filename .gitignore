@@ -1,0 +1,52 @@
+# dependencies
+node_modules
+.pnpm-store
+.pnp.*
+
+# build artifacts
+dist
+build
+.next
+out
+coverage
+*.tsbuildinfo
+
+# turbo
+.turbo
+
+# prisma
+apps/api/prisma/migrations/dev.db*
+
+# env / secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# editors / IDE
+.vscode
+!.vscode/extensions.json
+.idea
+.fleet
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# misc
+.cache
+.parcel-cache
+tmp
+temp

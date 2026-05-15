@@ -1,0 +1,35 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: bonded-care
+
+commonLabels:
+  app.kubernetes.io/part-of: bonded-care
+
+resources:
+  - namespace.yaml
+  - api.deployment.yaml
+  - api.service.yaml
+  - worker.deployment.yaml
+  - web.deployment.yaml
+  - web.service.yaml
+  - ingress.yaml
+
+configMapGenerator:
+  - name: bonded-care-config
+    literals:
+      - NODE_ENV=production
+      - API_HOST=0.0.0.0
+      - API_PORT=4000
+      - LOG_LEVEL=info
+      - QUEUE_PREFIX=bonded-care
+      - JWT_ACCESS_TTL=15m
+      - JWT_REFRESH_TTL=30d
+      - KYC_PROVIDER=vnpt
+      - BG_CHECK_PROVIDER=ly-lich-tu-phap
+      - PAYMENT_PROVIDER=vnpay
+      - CORS_ORIGINS=https://bondedcare.vn,https://www.bondedcare.vn
+
+# Secrets are expected to be created out-of-band via sealed-secrets or external-secrets.
+# Reference: bonded-care-secrets (DATABASE_URL, REDIS_URL, JWT_*_SECRET, ENCRYPTION_KEY,
+# VNPAY_*, S3_*, KYC_WEBHOOK_SECRET, SENTRY_DSN).

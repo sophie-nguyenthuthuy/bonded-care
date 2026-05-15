@@ -1,0 +1,35 @@
+{
+  "name": "bonded-care",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Bonded Care — Vietnamese institutional-trust platform for domestic helpers & nannies (KYC, lý lịch tư pháp, camera, bảo hiểm, BHXH).",
+  "packageManager": "pnpm@9.12.0",
+  "engines": {
+    "node": ">=20.11.0"
+  },
+  "scripts": {
+    "dev": "turbo run dev --parallel",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck",
+    "db:generate": "pnpm --filter @bonded-care/api prisma:generate",
+    "db:migrate": "pnpm --filter @bonded-care/api prisma:migrate",
+    "db:seed": "pnpm --filter @bonded-care/api prisma:seed",
+    "db:reset": "pnpm --filter @bonded-care/api prisma:reset",
+    "compose:up": "docker compose -f infra/docker/docker-compose.yml up -d",
+    "compose:down": "docker compose -f infra/docker/docker-compose.yml down",
+    "compose:logs": "docker compose -f infra/docker/docker-compose.yml logs -f",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\""
+  },
+  "devDependencies": {
+    "turbo": "^2.3.0",
+    "typescript": "^5.6.3",
+    "prettier": "^3.3.3",
+    "@types/node": "^22.9.0"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ]
+}

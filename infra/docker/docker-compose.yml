@@ -1,0 +1,143 @@
+name: bonded-care
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: bonded
+      POSTGRES_PASSWORD: bonded_dev
+      POSTGRES_DB: bonded_care
+    command: >
+      postgres
+      -c shared_preload_libraries=pg_stat_statements
+      -c log_min_duration_statement=200
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bonded -d bonded_care"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: bonded_minio
+      MINIO_ROOT_PASSWORD: bonded_minio_dev
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  mailhog:
+    image: mailhog/mailhog:latest
+    restart: unless-stopped
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+  api:
+    build:
+      context: ../..
+      dockerfile: infra/docker/api.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://bonded:bonded_dev@postgres:5432/bonded_care?schema=public
+      REDIS_URL: redis://redis:6379
+      API_HOST: 0.0.0.0
+      API_PORT: 4000
+      CORS_ORIGINS: http://localhost:3000
+      LOG_LEVEL: info
+      QUEUE_PREFIX: bonded-care
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev-access-secret-change-in-prod}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-dev-refresh-secret-change-in-prod}
+      JWT_ACCESS_TTL: 15m
+      JWT_REFRESH_TTL: 30d
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef}
+      KYC_PROVIDER: mock
+      KYC_WEBHOOK_SECRET: ${KYC_WEBHOOK_SECRET:-dev-kyc-secret}
+      BG_CHECK_PROVIDER: mock
+      PAYMENT_PROVIDER: mock
+      VNPAY_TMN_CODE: ${VNPAY_TMN_CODE:-SANDBOX}
+      VNPAY_HASH_SECRET: ${VNPAY_HASH_SECRET:-sandbox-secret}
+      VNPAY_RETURN_URL: http://localhost:3000/dat-lich/thanh-toan
+      S3_ENDPOINT: http://minio:9000
+      S3_BUCKET: bonded-care
+      S3_ACCESS_KEY: bonded_minio
+      S3_SECRET_KEY: bonded_minio_dev
+    ports:
+      - "4000:4000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:4000/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  worker:
+    build:
+      context: ../..
+      dockerfile: infra/docker/api.Dockerfile
+    restart: unless-stopped
+    command: ["node", "dist/worker.js"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://bonded:bonded_dev@postgres:5432/bonded_care?schema=public
+      REDIS_URL: redis://redis:6379
+      LOG_LEVEL: info
+      QUEUE_PREFIX: bonded-care
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef}
+
+  web:
+    build:
+      context: ../..
+      dockerfile: infra/docker/web.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      NODE_ENV: production
+      API_PUBLIC_URL: http://api:4000
+      NEXT_PUBLIC_APP_NAME: Bonded Care
+    ports:
+      - "3000:3000"
+
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:
