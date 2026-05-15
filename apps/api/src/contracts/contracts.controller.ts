@@ -1,8 +1,8 @@
 import { Body, Controller, Param, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { AuthUser, CurrentUser } from '../common/decorators/current-user.decorator';
 import { ContractsService } from './contracts.service';
 import { GenerateContractDto, SignContractDto } from './dto';
-import { AuthUser, CurrentUser } from '../common/decorators/current-user.decorator';
 
 @ApiTags('contracts')
 @ApiBearerAuth()

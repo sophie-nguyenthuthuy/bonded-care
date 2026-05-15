@@ -5,6 +5,7 @@ import {
   Logger,
   NestInterceptor,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { Observable, tap } from 'rxjs';
 import type { AuthUser } from '../decorators/current-user.decorator';
 import { AuditLogService } from '../../audit/audit-log.service';
@@ -39,7 +40,7 @@ export class AuditInterceptor implements NestInterceptor {
             action: route,
             entityType: extractEntityType(req.route?.path ?? req.url),
             entityId: extractEntityId(result, req.params),
-            after: scrub(result),
+            after: scrub(result) as Prisma.InputJsonValue,
             ip: req.ip ?? null,
             userAgent: (req.headers?.['user-agent'] as string | undefined) ?? null,
           })

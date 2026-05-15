@@ -1,9 +1,9 @@
 import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { BhxhService } from './bhxh.service';
-import { ListContributionsQueryDto, MarkContributionPaidDto, RegisterBhxhDto } from './dto';
 import { AuthUser, CurrentUser } from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
+import { BhxhService } from './bhxh.service';
+import { ListContributionsQueryDto, MarkContributionPaidDto, RegisterBhxhDto } from './dto';
 
 @ApiTags('bhxh')
 @ApiBearerAuth()

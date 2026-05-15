@@ -1,5 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
 import { createHmac } from 'node:crypto';
+import { Injectable, Logger } from '@nestjs/common';
 import { env } from '../config/env';
 import { timingSafeEqualHex } from '../common/utils/crypto';
 import type { KycProvider, KycSubmitRequest, KycSubmitResult } from './kyc-provider.interface';

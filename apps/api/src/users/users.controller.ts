@@ -1,9 +1,9 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { UsersService } from './users.service';
-import { CreateUserDto, UpdateUserDto, UserQueryDto } from './dto';
 import { AuthUser, CurrentUser } from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
+import { UsersService } from './users.service';
+import { CreateUserDto, UpdateUserDto, UserQueryDto } from './dto';
 
 @ApiTags('users')
 @ApiBearerAuth()

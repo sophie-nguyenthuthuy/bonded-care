@@ -72,7 +72,7 @@ export class BookingsService {
         serviceType: dto.serviceType,
         startAt: new Date(dto.startAt),
         endAt: dto.endAt ? new Date(dto.endAt) : null,
-        recurringPattern: dto.recurringPattern ?? Prisma.JsonNull,
+        recurringPattern: (dto.recurringPattern ?? Prisma.JsonNull) as Prisma.InputJsonValue,
         totalPriceVnd: dto.totalPriceVnd,
         notesFromCustomer: dto.notesFromCustomer,
         status: 'DRAFT',

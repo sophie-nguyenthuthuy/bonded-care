@@ -1,13 +1,13 @@
+import { randomBytes } from 'node:crypto';
 import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { randomBytes } from 'node:crypto';
 import { addMilliseconds } from 'date-fns';
 import type { Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { env } from '../config/env';
-import { PasswordService } from './password.service';
 import ms from '../common/utils/ms';
 import { sha256 } from '../common/utils/crypto';
+import { PasswordService } from './password.service';
 import type { LoginDto, RegisterDto } from './dto';
 
 export interface SessionMeta {

@@ -1,10 +1,10 @@
 import { Body, Controller, Get, Headers, Param, Post, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiHeader, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
-import { KycService } from './kyc.service';
-import { KycWebhookDto, SubmitKycDto } from './dto';
 import { AuthUser, CurrentUser } from '../common/decorators/current-user.decorator';
 import { Public } from '../common/decorators/public.decorator';
+import { KycService } from './kyc.service';
+import { KycWebhookDto, SubmitKycDto } from './dto';
 
 @ApiTags('kyc')
 @Controller({ path: 'kyc', version: '1' })

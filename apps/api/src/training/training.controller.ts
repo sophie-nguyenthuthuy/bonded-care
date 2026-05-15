@@ -1,9 +1,9 @@
 import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { TrainingService } from './training.service';
-import { CompleteEnrollmentDto, CreateCourseDto, EnrollDto, UpdateCourseDto } from './dto';
 import { AuthUser, CurrentUser } from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
+import { TrainingService } from './training.service';
+import { CompleteEnrollmentDto, CreateCourseDto, EnrollDto, UpdateCourseDto } from './dto';
 
 @ApiTags('training')
 @ApiBearerAuth()

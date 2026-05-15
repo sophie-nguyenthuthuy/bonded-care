@@ -1,9 +1,9 @@
 import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { CertificationsService } from './certifications.service';
-import { IssueCertificationDto } from './dto';
 import { AuthUser, CurrentUser } from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
+import { CertificationsService } from './certifications.service';
+import { IssueCertificationDto } from './dto';
 
 @ApiTags('certifications')
 @ApiBearerAuth()

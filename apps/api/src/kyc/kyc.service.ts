@@ -1,4 +1,5 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { maskId, sha256 } from '../common/utils/crypto';
 import { HelpersService } from '../helpers/helpers.service';
@@ -42,7 +43,7 @@ export class KycService {
         idBackUrl: dto.idBackUrl,
         selfieUrl: dto.selfieUrl,
         livenessScore: result.livenessScore ?? null,
-        ocrPayload: result.ocrPayload ?? {},
+        ocrPayload: (result.ocrPayload ?? {}) as Prisma.InputJsonValue,
         status: result.status,
         verifiedAt: result.status === 'PASSED' ? new Date() : null,
         rejectReason: result.rejectReason ?? null,
@@ -55,7 +56,7 @@ export class KycService {
         idBackUrl: dto.idBackUrl,
         selfieUrl: dto.selfieUrl,
         livenessScore: result.livenessScore ?? null,
-        ocrPayload: result.ocrPayload ?? {},
+        ocrPayload: (result.ocrPayload ?? {}) as Prisma.InputJsonValue,
         status: result.status,
         verifiedAt: result.status === 'PASSED' ? new Date() : null,
         rejectReason: result.rejectReason ?? null,

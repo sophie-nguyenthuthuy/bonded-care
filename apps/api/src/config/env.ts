@@ -1,7 +1,7 @@
-import { config as loadDotenv } from 'dotenv';
-import { z } from 'zod';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { config as loadDotenv } from 'dotenv';
+import { z } from 'zod';
 
 // Load .env from repo root if present (monorepo dev), then local apps/api/.env if present.
 for (const candidate of [resolve(__dirname, '../../../../.env'), resolve(__dirname, '../../.env')]) {
@@ -59,11 +59,11 @@ const envSchema = z.object({
 });
 
 function loadEnv(): z.infer<typeof envSchema> {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
+   
   require('dotenv').config({ override: false });
   const parsed = envSchema.safeParse(process.env);
   if (!parsed.success) {
-    // eslint-disable-next-line no-console
+     
     console.error('Invalid environment variables:\n', parsed.error.format());
     throw new Error('Invalid environment variables');
   }

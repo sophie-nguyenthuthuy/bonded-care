@@ -87,6 +87,6 @@ export class ContractsService {
 
 function env_S3_PREFIX(): string {
   // Imported lazily to avoid pulling env into renderer surface area.
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
+   
   return require('../config/env').env.S3_BUCKET;
 }

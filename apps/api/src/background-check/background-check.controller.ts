@@ -1,9 +1,9 @@
 import { Body, Controller, Get, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { BackgroundCheckService } from './background-check.service';
-import { IngestBgCheckResultDto, RequestBgCheckDto } from './dto';
 import { AuthUser, CurrentUser } from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
+import { BackgroundCheckService } from './background-check.service';
+import { IngestBgCheckResultDto, RequestBgCheckDto } from './dto';
 
 @ApiTags('background-check')
 @ApiBearerAuth()

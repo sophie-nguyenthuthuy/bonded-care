@@ -1,9 +1,9 @@
 import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { IncidentsService } from './incidents.service';
-import { ReportIncidentDto, UpdateIncidentStatusDto } from './dto';
 import { AuthUser, CurrentUser } from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
+import { IncidentsService } from './incidents.service';
+import { ReportIncidentDto, UpdateIncidentStatusDto } from './dto';
 
 @ApiTags('incidents')
 @ApiBearerAuth()

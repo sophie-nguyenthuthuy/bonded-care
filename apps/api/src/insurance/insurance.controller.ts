@@ -1,9 +1,9 @@
 import { Body, Controller, Get, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { InsuranceService } from './insurance.service';
-import { FileClaimDto, IssuePolicyDto } from './dto';
 import { AuthUser, CurrentUser } from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
+import { InsuranceService } from './insurance.service';
+import { FileClaimDto, IssuePolicyDto } from './dto';
 
 @ApiTags('insurance')
 @ApiBearerAuth()

@@ -1,9 +1,9 @@
 import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { CamerasService } from './cameras.service';
-import { RegisterCameraDto } from './dto';
 import { AuthUser, CurrentUser } from '../common/decorators/current-user.decorator';
 import { Roles } from '../common/decorators/roles.decorator';
+import { CamerasService } from './cameras.service';
+import { RegisterCameraDto } from './dto';
 
 @ApiTags('cameras')
 @ApiBearerAuth()

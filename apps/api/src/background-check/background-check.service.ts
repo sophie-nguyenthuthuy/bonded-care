@@ -1,4 +1,5 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { HelpersService } from '../helpers/helpers.service';
 import {
@@ -34,7 +35,7 @@ export class BackgroundCheckService {
         status: result.status,
         completedAt: result.status === 'CLEAR' ? new Date() : null,
         documentUrl: result.documentUrl,
-        redFlags: result.redFlags ?? {},
+        redFlags: (result.redFlags ?? {}) as Prisma.InputJsonValue,
         validUntil: result.validUntil,
       },
       update: {
@@ -43,7 +44,7 @@ export class BackgroundCheckService {
         status: result.status,
         completedAt: result.status === 'CLEAR' ? new Date() : null,
         documentUrl: result.documentUrl,
-        redFlags: result.redFlags ?? {},
+        redFlags: (result.redFlags ?? {}) as Prisma.InputJsonValue,
         validUntil: result.validUntil,
       },
     });

@@ -12,7 +12,7 @@ async function bootstrapWorker(): Promise<void> {
 }
 
 bootstrapWorker().catch((err) => {
-  // eslint-disable-next-line no-console
+   
   console.error('Failed to bootstrap worker:', err);
   process.exit(1);
 });
