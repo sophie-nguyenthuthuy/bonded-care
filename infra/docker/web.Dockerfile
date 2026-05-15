@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 
-FROM node:20.11.0-alpine AS deps
+FROM node:26.1.0-alpine AS deps
 RUN apk add --no-cache libc6-compat
 WORKDIR /repo
 RUN corepack enable && corepack prepare pnpm@9.12.0 --activate
@@ -13,7 +13,7 @@ COPY packages/trust-engine/package.json ./packages/trust-engine/
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile=false
 
-FROM node:20.11.0-alpine AS builder
+FROM node:26.1.0-alpine AS builder
 RUN apk add --no-cache libc6-compat
 WORKDIR /repo
 RUN corepack enable && corepack prepare pnpm@9.12.0 --activate
@@ -29,7 +29,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN pnpm --filter @bonded-care/shared build || true \
  && pnpm --filter @bonded-care/web build
 
-FROM node:20.11.0-alpine AS runner
+FROM node:26.1.0-alpine AS runner
 RUN apk add --no-cache tini wget \
  && addgroup -g 1001 -S nodejs \
  && adduser  -u 1001 -S nextjs -G nodejs
