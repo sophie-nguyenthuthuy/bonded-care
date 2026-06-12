@@ -63,4 +63,14 @@ export class BookingsController {
   dispute(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     return this.svc.dispute(user.orgId, id);
   }
+
+  @Post(':id/accept')
+  accept(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.svc.accept(user.orgId, id);
+  }
+
+  @Post(':id/decline')
+  decline(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.svc.decline(user.orgId, id);
+  }
 }

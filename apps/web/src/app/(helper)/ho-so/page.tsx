@@ -42,7 +42,7 @@ export default function HelperProfilePage() {
   const form = useForm<KycValues>({ resolver: zodResolver(kycSchema), defaultValues: { idType: 'CCCD' } });
 
   const submitKyc = useMutation({
-    mutationFn: (v: KycValues) => api('/kyc', { method: 'POST', body: JSON.stringify(v) }),
+    mutationFn: (v: KycValues) => api('/kyc/submit', { method: 'POST', body: JSON.stringify(v) }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['helper-onboarding'] }),
   });
 

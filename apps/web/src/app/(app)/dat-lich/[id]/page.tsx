@@ -26,7 +26,17 @@ export default function BookingDetailPage() {
   const qc = useQueryClient();
   const { data, isLoading } = useQuery({
     queryKey: ['booking', id],
-    queryFn: () => api<BookingDetail>(`/bookings/${id}`),
+    queryFn: async () => {
+      const b = await api<
+        Omit<BookingDetail, 'helper'> & { helper?: ({ id: string; trustScore: number; user?: { fullName?: string } }) | null }
+      >(`/bookings/${id}`);
+      return {
+        ...b,
+        helper: b.helper
+          ? { id: b.helper.id, fullName: b.helper.user?.fullName ?? '—', trustScore: b.helper.trustScore }
+          : null,
+      } as BookingDetail;
+    },
     enabled: Boolean(id),
   });
 

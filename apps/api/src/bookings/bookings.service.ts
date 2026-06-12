@@ -132,6 +132,19 @@ export class BookingsService {
     return this.transition(orgId, id, 'DISPUTED');
   }
 
+  /** Helper accepts an offered booking (MATCHING -> CONFIRMED). */
+  async accept(orgId: string, id: string) {
+    return this.transition(orgId, id, 'CONFIRMED');
+  }
+
+  /** Helper declines an offered booking (MATCHING -> CANCELLED). */
+  async decline(orgId: string, id: string) {
+    return this.transition(orgId, id, 'CANCELLED', {
+      cancelledAt: new Date(),
+      cancellationReason: 'Người giúp việc từ chối ca làm',
+    });
+  }
+
   private async transition(
     orgId: string,
     id: string,

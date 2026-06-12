@@ -1,8 +1,9 @@
-import { Body, Controller, Get, Headers, Param, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Param, Post, Query, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiHeader, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { AuthUser, CurrentUser } from '../common/decorators/current-user.decorator';
 import { Public } from '../common/decorators/public.decorator';
+import { Roles } from '../common/decorators/roles.decorator';
 import { KycService } from './kyc.service';
 import { KycWebhookDto, SubmitKycDto } from './dto';
 
@@ -15,6 +16,27 @@ export class KycController {
   @Post('submit')
   submit(@CurrentUser() user: AuthUser, @Body() dto: SubmitKycDto) {
     return this.svc.submit(user.orgId, dto);
+  }
+
+  @ApiBearerAuth()
+  @Roles('ADMIN', 'OPS')
+  @Get()
+  list(@CurrentUser() user: AuthUser, @Query('status') status?: string) {
+    return this.svc.listForReview(user.orgId, status);
+  }
+
+  @ApiBearerAuth()
+  @Roles('ADMIN', 'OPS')
+  @Post(':id/approve')
+  approve(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.svc.decide(user.orgId, id, 'approve');
+  }
+
+  @ApiBearerAuth()
+  @Roles('ADMIN', 'OPS')
+  @Post(':id/reject')
+  reject(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.svc.decide(user.orgId, id, 'reject');
   }
 
   @ApiBearerAuth()

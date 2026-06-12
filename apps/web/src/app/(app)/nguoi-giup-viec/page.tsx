@@ -25,6 +25,21 @@ interface HelperListItem {
   bhxhActive: boolean;
 }
 
+// The API returns the raw HelperProfile entity with nested relations; the list
+// card consumes a flattened view, so we normalize the response here.
+interface RawHelper {
+  id: string;
+  photoUrl: string | null;
+  trustScore: number;
+  ratingAvg: number;
+  ratingCount: number;
+  skills: string[];
+  hourlyRateVnd: number;
+  hometownProvince: string | null;
+  user?: { fullName: string } | null;
+  bhxh?: { status: string } | null;
+}
+
 const SKILLS = [
   { value: 'INFANT_CARE', label: 'Trẻ sơ sinh' },
   { value: 'CHILDCARE', label: 'Trẻ nhỏ' },
@@ -40,12 +55,26 @@ export default function HelperListPage() {
 
   const { data = [], isLoading } = useQuery({
     queryKey: ['helpers', { minTrustScore, skills, district }],
-    queryFn: () => {
+    queryFn: async () => {
       const qs = new URLSearchParams();
       if (minTrustScore) qs.set('minTrustScore', String(minTrustScore));
       if (skills.length) qs.set('skills', skills.join(','));
       if (district) qs.set('district', district);
-      return api<HelperListItem[]>(`/helpers?${qs.toString()}`);
+      const rows = await api<RawHelper[]>(`/helpers?${qs.toString()}`);
+      return rows.map(
+        (r): HelperListItem => ({
+          id: r.id,
+          fullName: r.user?.fullName ?? 'Ứng viên',
+          photoUrl: r.photoUrl ?? null,
+          trustScore: r.trustScore,
+          ratingAvg: r.ratingAvg,
+          ratingCount: r.ratingCount,
+          skills: r.skills,
+          hourlyRateVnd: r.hourlyRateVnd,
+          district: r.hometownProvince ?? null,
+          bhxhActive: r.bhxh?.status === 'ACTIVE',
+        }),
+      );
     },
   });
 

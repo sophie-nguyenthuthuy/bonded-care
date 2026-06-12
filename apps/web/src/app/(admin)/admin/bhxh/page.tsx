@@ -31,16 +31,16 @@ export default function BhxhCompliancePage() {
 
   const list = useQuery({
     queryKey: ['admin-bhxh', year, month],
-    queryFn: () => api<ContributionRow[]>(`/bhxh/contributions?year=${year}&month=${month}`),
+    queryFn: () => api<ContributionRow[]>(`/bhxh/contributions?periodYear=${year}&periodMonth=${month}`),
   });
 
   const regenerate = useMutation({
-    mutationFn: () => api(`/bhxh/contributions/regenerate?year=${year}&month=${month}`, { method: 'POST', body: JSON.stringify({}) }),
+    mutationFn: () => api(`/bhxh/contributions/generate/${year}/${month}`, { method: 'POST', body: JSON.stringify({}) }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-bhxh'] }),
   });
 
   const markPaid = useMutation({
-    mutationFn: (id: string) => api(`/bhxh/contributions/${id}/mark-paid`, { method: 'POST', body: JSON.stringify({}) }),
+    mutationFn: (id: string) => api(`/bhxh/contributions/${id}/paid`, { method: 'PATCH', body: JSON.stringify({}) }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-bhxh'] }),
   });
 

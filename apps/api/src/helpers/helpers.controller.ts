@@ -16,6 +16,13 @@ export class HelpersController {
     return this.svc.list(user.orgId, q);
   }
 
+  // Declared before `:id` so "me" is not captured as an id param.
+  @Get('me/onboarding')
+  @Roles('HELPER', 'ADMIN', 'OPS')
+  onboarding(@CurrentUser() user: AuthUser) {
+    return this.svc.getOnboardingStatus(user.orgId, user.userId);
+  }
+
   @Get(':id')
   get(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     return this.svc.get(user.orgId, id);

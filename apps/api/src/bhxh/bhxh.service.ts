@@ -33,18 +33,37 @@ export class BhxhService {
     });
   }
 
-  listContributions(orgId: string, q: ListContributionsQueryDto) {
-    return this.prisma.bhxhContribution.findMany({
+  async listContributions(orgId: string, q: ListContributionsQueryDto) {
+    const rows = await this.prisma.bhxhContribution.findMany({
       where: {
         registration: {
           helper: { user: { orgId } },
           ...(q.registrationId ? { id: q.registrationId } : {}),
         },
         ...(q.periodYear ? { periodYear: q.periodYear } : {}),
+        ...(q.periodMonth ? { periodMonth: q.periodMonth } : {}),
       },
       orderBy: [{ periodYear: 'desc' }, { periodMonth: 'desc' }],
       take: 500,
+      include: {
+        registration: {
+          select: { bhxhNumber: true, helper: { select: { user: { select: { fullName: true } } } } },
+        },
+      },
     });
+    // Flat shape for the BHXH admin table (status derived from paidAt).
+    return rows.map((r) => ({
+      id: r.id,
+      helperName: r.registration?.helper?.user?.fullName ?? '—',
+      bhxhNumber: r.registration?.bhxhNumber ?? '—',
+      periodYear: r.periodYear,
+      periodMonth: r.periodMonth,
+      salaryVnd: r.salaryVnd,
+      employeeContribVnd: r.employeeContribVnd,
+      employerContribVnd: r.employerContribVnd,
+      status: r.paidAt ? 'PAID' : 'PENDING',
+      paidAt: r.paidAt ? r.paidAt.toISOString() : null,
+    }));
   }
 
   /**

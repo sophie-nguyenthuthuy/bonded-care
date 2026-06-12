@@ -37,4 +37,16 @@ export class IncidentsController {
   escalate(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     return this.svc.escalate(user.orgId, id);
   }
+
+  @Post(':id/investigate')
+  @Roles('ADMIN', 'OPS')
+  investigate(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.svc.updateStatus(user.orgId, id, { status: 'INVESTIGATING' });
+  }
+
+  @Post(':id/resolve')
+  @Roles('ADMIN', 'OPS')
+  resolve(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.svc.updateStatus(user.orgId, id, { status: 'RESOLVED' });
+  }
 }

@@ -11,7 +11,10 @@ export class IncidentsService {
       where: { orgId },
       orderBy: [{ severity: 'desc' }, { openedAt: 'desc' }],
       take: 200,
-      include: { booking: { select: { id: true, serviceType: true } } },
+      include: {
+        booking: { select: { id: true, serviceType: true } },
+        reportedBy: { select: { fullName: true } },
+      },
     });
   }
 

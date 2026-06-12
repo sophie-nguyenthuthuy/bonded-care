@@ -34,7 +34,10 @@ const STATUS_TONE: Record<string, 'neutral' | 'brand' | 'success' | 'warning' | 
 export default function BookingsListPage() {
   const { data = [], isLoading } = useQuery({
     queryKey: ['bookings'],
-    queryFn: () => api<BookingRow[]>('/bookings'),
+    queryFn: async () => {
+      const rows = await api<(BookingRow & { helper?: { user?: { fullName?: string } } | null })[]>('/bookings');
+      return rows.map((b): BookingRow => ({ ...b, helperName: b.helper?.user?.fullName ?? null }));
+    },
   });
 
   return (

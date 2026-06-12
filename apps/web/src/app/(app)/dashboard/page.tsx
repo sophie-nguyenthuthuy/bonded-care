@@ -2,17 +2,19 @@
 
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarDays, ShieldCheck, Users, Wallet } from 'lucide-react';
+import { BadgeCheck, ShieldCheck, Users, Wallet } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api-client';
 
 interface Stats {
-  upcomingBookings: number;
-  activeHelpers: number;
+  pendingKyc: number;
+  flaggedHelpers: number;
   openIncidents: number;
-  pendingPayouts: number;
+  monthlyGmvVnd: number;
 }
+
+const vnd = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 });
 
 export default function DashboardPage() {
   const { data, isLoading } = useQuery({
@@ -22,10 +24,15 @@ export default function DashboardPage() {
   });
 
   const cards = [
-    { label: 'Lịch sắp tới', value: data?.upcomingBookings ?? '—', icon: CalendarDays, href: '/dat-lich' },
-    { label: 'Helper đang hoạt động', value: data?.activeHelpers ?? '—', icon: Users, href: '/nguoi-giup-viec' },
+    { label: 'Hồ sơ KYC chờ duyệt', value: data?.pendingKyc ?? '—', icon: BadgeCheck, href: '/admin/kyc' },
+    { label: 'Helper cần rà soát', value: data?.flaggedHelpers ?? '—', icon: Users, href: '/nguoi-giup-viec' },
     { label: 'Sự cố mở', value: data?.openIncidents ?? '—', icon: ShieldCheck, href: '/su-co' },
-    { label: 'Kỳ chi trả chờ', value: data?.pendingPayouts ?? '—', icon: Wallet, href: '/dat-lich' },
+    {
+      label: 'GMV tháng này',
+      value: data ? vnd.format(data.monthlyGmvVnd) : '—',
+      icon: Wallet,
+      href: '/dat-lich',
+    },
   ];
 
   return (

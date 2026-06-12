@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { computeTrustScore, type TrustInputs } from '@bonded-care/trust-engine';
+import { computeTrustScore, WEIGHTS, type TrustInputs } from '@bonded-care/trust-engine';
 import { PrismaService } from '../prisma/prisma.service';
 import type { HelperQueryDto, UpdateHelperDto } from './dto';
 
@@ -47,12 +47,86 @@ export class HelpersService {
       },
     });
     if (!helper) throw new NotFoundException('Helper not found');
-    return helper;
+
+    const recentReviews = await this.prisma.review.findMany({
+      where: { revieweeUserId: helper.userId, isHidden: false },
+      orderBy: { createdAt: 'desc' },
+      take: 5,
+      select: { id: true, rating: true, comment: true, createdAt: true },
+    });
+
+    const kycPassed = helper.kyc?.status === 'PASSED';
+    const bgCheckClear = helper.backgroundCheck?.status === 'CLEAR';
+    const activeCerts = helper.certifications.filter((c) => c.status === 'ACTIVE');
+
+    // Transparent, auditable trust breakdown using the same WEIGHTS the engine scores with.
+    const certPts = Math.min(WEIGHTS.certificationCap, activeCerts.length * WEIGHTS.certificationsPer);
+    const tenurePts = Math.min(WEIGHTS.tenureCap, Math.max(0, helper.tenureMonths) * WEIGHTS.tenurePerMonth);
+    const trustBreakdown = [
+      { label: 'eKYC (CCCD + selfie)', value: kycPassed ? WEIGHTS.kyc : 0 },
+      { label: 'Lý lịch tư pháp', value: bgCheckClear ? WEIGHTS.backgroundCheck : 0 },
+      { label: `Chứng chỉ (${activeCerts.length})`, value: Math.round(certPts) },
+      { label: `Thâm niên (${helper.tenureMonths} tháng)`, value: Math.round(tenurePts) },
+    ];
+
+    // Flatten to the shape the web profile page consumes.
+    return {
+      id: helper.id,
+      fullName: helper.user.fullName,
+      photoUrl: helper.photoUrl,
+      bio: helper.bio,
+      yearsExperience: helper.yearsExperience,
+      hourlyRateVnd: helper.hourlyRateVnd,
+      trustScore: helper.trustScore,
+      trustBreakdown,
+      skills: helper.skills,
+      languages: helper.languages,
+      ratingAvg: helper.ratingAvg,
+      ratingCount: helper.ratingCount,
+      tenureMonths: helper.tenureMonths,
+      district: helper.hometownProvince ?? null,
+      kycPassed,
+      bgCheckClear,
+      bhxhActive: helper.bhxh?.status === 'ACTIVE',
+      certifications: activeCerts.map((c) => ({
+        id: c.id,
+        type: c.type,
+        issuer: c.issuer,
+        expiresAt: c.expiresAt,
+      })),
+      recentReviews: recentReviews.map((r) => ({
+        id: r.id,
+        rating: r.rating,
+        comment: r.comment ?? '',
+        createdAt: r.createdAt,
+      })),
+    };
   }
 
   async update(orgId: string, id: string, dto: UpdateHelperDto) {
     await this.get(orgId, id);
     return this.prisma.helperProfile.update({ where: { id }, data: dto });
+  }
+
+  /** Onboarding checklist for the currently-authenticated helper (their own profile). */
+  async getOnboardingStatus(orgId: string, userId: string) {
+    const helper = await this.prisma.helperProfile.findFirst({
+      where: { user: { id: userId, orgId } },
+      include: {
+        kyc: { select: { status: true } },
+        backgroundCheck: { select: { status: true } },
+        bhxh: { select: { status: true } },
+        certifications: { where: { status: 'ACTIVE' }, select: { id: true } },
+      },
+    });
+    if (!helper) throw new NotFoundException('Helper profile not found');
+    return {
+      profileComplete: Boolean(helper.bio && helper.yearsExperience > 0 && helper.hourlyRateVnd > 0),
+      kycStatus: helper.kyc?.status ?? 'NONE',
+      bgCheckStatus: helper.backgroundCheck?.status ?? 'NONE',
+      bhxhStatus: helper.bhxh?.status ?? 'NONE',
+      certificationsCount: helper.certifications.length,
+    };
   }
 
   /**

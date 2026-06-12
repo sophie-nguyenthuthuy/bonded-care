@@ -29,7 +29,12 @@ export default function IncidentsTriagePage() {
   const qc = useQueryClient();
   const list = useQuery({
     queryKey: ['admin-incidents'],
-    queryFn: () => api<IncidentRow[]>('/incidents?status=OPEN,INVESTIGATING'),
+    queryFn: async () => {
+      const rows = await api<(IncidentRow & { reportedBy?: { fullName?: string } | null })[]>('/incidents');
+      return rows
+        .filter((i) => ['OPEN', 'INVESTIGATING', 'ESCALATED_POLICE'].includes(i.status))
+        .map((i): IncidentRow => ({ ...i, reportedByName: i.reportedBy?.fullName ?? '—' }));
+    },
   });
 
   const advance = useMutation({

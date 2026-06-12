@@ -1,0 +1,8 @@
+# Local demo override — remaps Redis host port to avoid colliding with other
+# projects already bound to 6379 on this machine. Internal container port and
+# the api/worker REDIS_URL stay 6379; only the host-side publish changes.
+# `!override` replaces the base ports list instead of appending to it.
+services:
+  redis:
+    ports: !override
+      - "6380:6379"

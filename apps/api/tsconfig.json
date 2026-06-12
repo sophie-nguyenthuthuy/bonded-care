@@ -10,11 +10,7 @@
     "emitDecoratorMetadata": true,
     "isolatedModules": false,
     "paths": {
-      "@/*": ["src/*"],
-      "@bonded-care/shared": ["../../packages/shared/src/index.ts"],
-      "@bonded-care/shared/*": ["../../packages/shared/src/*"],
-      "@bonded-care/trust-engine": ["../../packages/trust-engine/src/index.ts"],
-      "@bonded-care/trust-engine/*": ["../../packages/trust-engine/src/*"]
+      "@/*": ["src/*"]
     }
   },
   "include": ["src/**/*"],

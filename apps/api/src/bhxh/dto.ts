@@ -24,6 +24,14 @@ export class ListContributionsQueryDto {
   @Min(2024)
   @Max(2100)
   periodYear?: number;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(12)
+  periodMonth?: number;
 }
 
 export class MarkContributionPaidDto {

@@ -1,5 +1,5 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { KycStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { maskId, sha256 } from '../common/utils/crypto';
 import { HelpersService } from '../helpers/helpers.service';
@@ -87,6 +87,54 @@ export class KycService {
         provider: true,
       },
     });
+  }
+
+  /** Admin review queue. Returns a flat shape for the KYC admin table. */
+  async listForReview(orgId: string, status?: string) {
+    const rows = await this.prisma.kycRecord.findMany({
+      where: {
+        helper: { user: { orgId } },
+        ...(status ? { status: status as KycStatus } : {}),
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+      select: {
+        id: true,
+        helperProfileId: true,
+        idType: true,
+        status: true,
+        livenessScore: true,
+        createdAt: true,
+        helper: { select: { user: { select: { fullName: true } } } },
+      },
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      helperId: r.helperProfileId,
+      helperName: r.helper?.user?.fullName ?? '—',
+      idType: r.idType,
+      status: r.status,
+      livenessScore: r.livenessScore ?? 0,
+      submittedAt: r.createdAt,
+    }));
+  }
+
+  /** Admin approve/reject of a KYC record; recomputes the helper's trust score. */
+  async decide(orgId: string, id: string, decision: 'approve' | 'reject') {
+    const rec = await this.prisma.kycRecord.findFirst({
+      where: { id, helper: { user: { orgId } } },
+    });
+    if (!rec) throw new NotFoundException('KYC record not found');
+    const updated = await this.prisma.kycRecord.update({
+      where: { id },
+      data: {
+        status: decision === 'approve' ? 'PASSED' : 'FAILED',
+        verifiedAt: decision === 'approve' ? new Date() : null,
+        rejectReason: decision === 'reject' ? 'Từ chối bởi quản trị viên' : null,
+      },
+    });
+    await this.helpers.recomputeTrustScore(rec.helperProfileId);
+    return { id: updated.id, status: updated.status };
   }
 
   /**

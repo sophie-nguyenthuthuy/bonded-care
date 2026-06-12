@@ -21,7 +21,23 @@ export default function HelperScheduleAndPage() {
   const qc = useQueryClient();
   const { data = [], isLoading } = useQuery({
     queryKey: ['helper-bookings'],
-    queryFn: () => api<HelperBooking[]>('/bookings?role=helper'),
+    queryFn: async () => {
+      // The API returns full booking objects scoped to the caller's org;
+      // flatten customer + address for the schedule card here.
+      const rows = await api<
+        (HelperBooking & {
+          customer?: { user?: { fullName?: string } } | null;
+          address?: { district?: string | null } | null;
+        })[]
+      >('/bookings');
+      return rows.map(
+        (b): HelperBooking => ({
+          ...b,
+          customerName: b.customer?.user?.fullName ?? '—',
+          district: b.address?.district ?? null,
+        }),
+      );
+    },
   });
 
   const respond = useMutation({
