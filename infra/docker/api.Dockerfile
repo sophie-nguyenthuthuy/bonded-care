@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 
 # ─── deps ─────────────────────────────────────────────────────────────
-FROM node:20.11.0-alpine AS deps
+FROM node:26.4.0-alpine AS deps
 RUN apk add --no-cache libc6-compat openssl
 WORKDIR /repo
 
@@ -16,7 +16,7 @@ RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile=false
 
 # ─── builder ──────────────────────────────────────────────────────────
-FROM node:20.11.0-alpine AS builder
+FROM node:26.4.0-alpine AS builder
 RUN apk add --no-cache libc6-compat openssl
 WORKDIR /repo
 RUN corepack enable && corepack prepare pnpm@9.12.0 --activate
@@ -34,7 +34,7 @@ RUN pnpm --filter @bonded-care/shared build || true \
  && pnpm --filter @bonded-care/api build
 
 # ─── runner ───────────────────────────────────────────────────────────
-FROM node:20.11.0-alpine AS runner
+FROM node:26.4.0-alpine AS runner
 RUN apk add --no-cache libc6-compat openssl tini wget \
  && addgroup -g 1001 -S nodejs \
  && adduser  -u 1001 -S nestjs -G nodejs
